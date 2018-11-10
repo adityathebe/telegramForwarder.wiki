@@ -12,75 +12,95 @@
  */
 addRedirection (sender, source, destination)
 ```
+
+This function should be called only after making sure that there are 2 parameters passed to the `/add` command.
+
 ## Procedure
 
-#### 1. Check the entity format. 
-  - Usernames must start with '@"
-  - Invitation links must start with 'https://t.me/joinchat' or 't.me/joinchat'
-  - Should return an object
+#### 1. Check Source and Destination Pattern
 
-*Example Response*
+Bot the source and destination should be provided in one of the two formats:
+- Username should start with `'@'`
+- Invitaion Links should start with `'https://t.me/joinchat'` or `'t.me/joinchat'`
 
-  ```js
-  // Response for username
-  {
-    'username': 'adityathebe',
-  }
+If the source or destination is not in the above format, `checkSourceEntity` will throw an error.
 
-  // Response for invitation link
-  { 
-    'hash': 'xyzjskdl123'
-  }
+*Types of Response at this stage*
 
-  // If neither
-  {
-    'error': 'Invalid format'
-  }
+```js
+// Response for username
+{
+  'username': 'adityathebe',
+}
 
-  ```
+// Response for invitation link
+{ 
+  'hash': 'xyzjskdl123'
+}
+```
 
-#### 2. Get both the entities from the API
+#### 2. Check Quota
+
+Free users are limited to 10 redirections while premium users have no limitation for redirections.
+If in case, the user is not stored in the db at this state and error will be thrown
+
+#### 3. Get both the entities from the API
  
+Need to make sure the entities are valid before we send a join request to them because
+- Even if the agent is already in the entity, sending join request will result in an error
+- Sending join request to invalid entity will result in an error 
+
 ```js
 ForwardAgent.getEntity(entity)
 ```
 
-Need to make sure the entities are valid before we send a join request to them.
-
-> **NOTE:** This check is important because a request to join an entity where the agent is already a participant of will result in an error.
-
-Should return an object in case of success
+Should return an object in case of success. In any other case, will return an error object
 
 ```js
-
 // User Entity
 {
-  joinable: true,
-  accessHash: 'kjsdfkasd1234kl1j',
-  bot: true, // false
-  title: 'adityathebe',
-  chatId: '491823011',
+  joined: Boolean,
+  entity: {
+    type: 'user',
+    title: String,
+    chatId: Number,
+    accessHash: String,
+    bot: Boolean,
+  }
 }
 
 // Channel Entity
 {
-  joinable: true,
-  chatId: '023129382',
-  title: 'Best Channel',
-  accessHash: 'kjasdf902134j',
-  megagroup: true, // false
-  left: true, //false
+  joined: Boolean,
+  entity: {
+    type: 'channel',
+    chatId: Number,
+    title: String,
+    accessHash: String,
+    megagroup: Boolean,
+    adminRights : Boolean,
+  }
+}
+
+// Group Entity
+{
+  joined: Boolean,
+  entity: {
+    type: 'group',
+    chatId: String,
+    title: String,
+    accessHash: String,
+  }
 }
 
 // Unreachable Invitation link
 {
-  joinable: true,
+  joinable: Boolean,
+  entity: null
 }
 ```
 
-In any other case, will return an error object
-
-#### 3. Send Join Request
+#### 4. Send Join Request
 
 ```js
 // Private Entity
@@ -90,13 +110,13 @@ ForwardAgent.joinPrivateEntity(hash)
 ForwardAgent.joinPublicEntity(entity)
 ```
 
-#### 4. Check if redirection already exists for the user
+#### 5. Check for duplicate and circular redirection
 
 ```js
 database.getRedirection(owner)
 ```
 
-#### 5. Store to database
+#### 6. Store to database
 
 Store redirection
 
@@ -109,3 +129,17 @@ Store redirection
 - owner
 
 
+## Helper Functions
+
+#### 1. checkSourcePattern()
+
+```js
+/**
+ * Verifies that the source/destination is in one of the two valid formats
+ * -- If it's a public entity (username), it should start with "@"
+ * -- If it's a private entity (invitation link), it should start with t.me/joinchat/<HASH>
+ * @param {string} entity username or invitation link
+ * @returns {Object}
+ */
+checkSourcePattern(entity)
+```
